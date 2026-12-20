@@ -1,0 +1,44 @@
+id: owasp-a05-reflected-xss-dast
+
+info:
+  name: OWASP A05 - Injection (reflected XSS, DAST fuzzing)
+  author: zerosec
+  severity: medium
+  description: |
+    Replaces each query parameter with a unique tag ("><zsx RANDOM>) and reports only when the tag
+    comes back unencoded in a text/html response.
+    False-positive guard: the random part makes a coincidental match impossible, HTML-encoded
+    reflections (&lt;) do not match, and JSON responses are excluded.
+    Confirm manually: run a real payload in a browser and check the site's CSP.
+  tags: owasp-a05,xss,injection,dast
+  metadata:
+    usage: 'nuclei -dast -t A05-xss-reflected-dast.yaml -u "https://target/search?q=test"'
+
+variables:
+  tag: "zsx{{to_lower(rand_text_alpha(8))}}"
+
+http:
+  - pre-condition:
+      - type: dsl
+        dsl:
+          - 'method == "GET"'
+
+    fuzzing:
+      - part: query
+        type: replace
+        mode: single
+        fuzz:
+          - "\"><{{tag}}>"
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: word
+        part: body
+        words:
+          - "<{{tag}}>"
+
+      - type: word
+        part: header
+        words:
+          - "text/html"

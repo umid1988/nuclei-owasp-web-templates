@@ -1,0 +1,60 @@
+id: owasp-a02-git-env-exposure
+
+info:
+  name: OWASP A02 - Security Misconfiguration (.git/config and .env exposure)
+  author: zerosec
+  severity: high
+  description: |
+    .git/config or a .env file is readable over the web.
+    False-positive guard: .git/config needs both [core] and repositoryformatversion; .env needs a
+    real KEY= line at the start of a line. HTML responses (soft-404, SPA catch-all) are rejected.
+    Next steps: reconstruct the source with git-dumper only if the program allows it; report .env
+    without testing the credentials.
+  tags: owasp-a02,exposure,git,env
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/config"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: word
+        part: body
+        words: ["[core]", "repositoryformatversion"]
+        condition: and
+      - type: word
+        part: header
+        words: ["text/html"]
+        negative: true
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "url\\s*=\\s*(\\S+)"
+
+  - method: GET
+    path:
+      - "{{BaseURL}}/.env"
+      - "{{BaseURL}}/.env.production"
+      - "{{BaseURL}}/.env.local"
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: regex
+        part: body
+        regex:
+          - "(?m)^(APP_KEY|DB_PASSWORD|DB_HOST|AWS_SECRET_ACCESS_KEY|SECRET_KEY|DATABASE_URL|OPENAI_API_KEY|STRIPE_SECRET)\\s*="
+      - type: word
+        part: body
+        words: ["<html", "<!DOCTYPE", "<!doctype"]
+        negative: true
+    extractors:
+      - type: regex
+        part: body
+        regex:
+          - "(?m)^[A-Z_]+(KEY|SECRET|PASSWORD|TOKEN|URL)\\s*="

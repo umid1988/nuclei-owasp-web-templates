@@ -1,0 +1,80 @@
+id: owasp-a05-sqli-error-based-dast
+
+info:
+  name: OWASP A05 - Injection (error-based SQL injection, DAST fuzzing)
+  author: zerosec
+  severity: high
+  description: |
+    Appends ' " and ') to each query parameter and looks for database-specific error messages
+    (MySQL/MariaDB, PostgreSQL, MSSQL, Oracle, SQLite, Access, DB2, Firebird, plus JDBC, PDO,
+    ODBC and ORM driver errors). A generic word like "error" is never matched.
+    Confirm manually: if '' (two quotes) makes the error disappear, the parameter is injectable.
+    Follow up with sqlmap within the program rules.
+    Error list enriched with ideas from the error-sqli template in coffinxp/nuclei-templates.
+  tags: owasp-a05,sqli,injection,dast
+  metadata:
+    usage: 'nuclei -dast -t A05-sqli-error-dast.yaml -u "https://target/item?id=1"'
+
+http:
+  - pre-condition:
+      - type: dsl
+        dsl:
+          - 'method == "GET"'
+
+    payloads:
+      injection:
+        - "'"
+        - "\""
+        - "')"
+
+    fuzzing:
+      - part: query
+        type: postfix
+        mode: single
+        fuzz:
+          - "{{injection}}"
+
+    stop-at-first-match: true
+    matchers:
+      - type: regex
+        part: body
+        condition: or
+        regex:
+          # MySQL / MariaDB
+          - "You have an error in your SQL syntax"
+          - "check the manual that (corresponds to|fits) your (MySQL|MariaDB) server version"
+          - "MySQLSyntaxErrorException|com\\.mysql\\.jdbc|MySqlException|MySqlClient\\."
+          - "Warning: mysqli?_[a-z_]+\\(\\)"
+          # PostgreSQL
+          - "unterminated quoted string at or near"
+          - "syntax error at or near \""
+          - "pg_query\\(\\): Query failed"
+          - "PG::SyntaxError|org\\.postgresql\\.util\\.PSQLException|Npgsql\\.PostgresException"
+          # Microsoft SQL Server
+          - "Unclosed quotation mark after the character string"
+          - "Incorrect syntax near '"
+          - "Microsoft OLE DB Provider for SQL Server"
+          - "System\\.Data\\.SqlClient\\.SqlException|Microsoft\\.Data\\.SqlClient\\.SqlException"
+          - "com\\.microsoft\\.sqlserver\\.jdbc|ODBC Driver \\d+ for SQL Server|\\[SQL Server\\]"
+          # Oracle
+          - "ORA-0(0933|1756|0921|1740)"
+          - "quoted string not properly terminated"
+          - "oracle\\.jdbc\\.driver"
+          # SQLite
+          - "SQLite3::SQLException|sqlite3\\.OperationalError|SQLITE_ERROR|unrecognized token: \""
+          # Microsoft Access
+          - "Microsoft Access (\\d+ )?Driver|JET Database Engine|Syntax error \\(missing operator\\) in query expression"
+          # IBM DB2 / Firebird / Sybase
+          - "DB2 SQL error|SQLCODE=-\\d+"
+          - "Dynamic SQL Error|Firebird.*?error"
+          - "Sybase message|Adaptive Server Enterprise"
+          # Generic drivers / ORMs
+          - "SQLSTATE\\[(42000|42601|42S22|HY000)\\]"
+          - "PDOException.{0,80}SQLSTATE"
+          - "Hibernate.{0,40}SQLGrammarException|org\\.hibernate\\.exception"
+
+    extractors:
+      - type: regex
+        part: body
+        regex:
+          - "(You have an error in your SQL syntax[^<]{0,120}|ORA-\\d{5}[^<]{0,80}|SQLSTATE\\[[A-Z0-9]+\\][^<]{0,80}|Unclosed quotation mark[^<]{0,80})"

@@ -1,0 +1,41 @@
+id: owasp-a09-exposed-log-files
+
+info:
+  name: OWASP A09 - Logging & Alerting Failures (publicly readable log files)
+  author: zerosec
+  severity: medium
+  description: |
+    Whether logs are written and alerts fire is internal and cannot be scanned. What is visible
+    from outside is a readable log file, which often holds tokens, emails and stack traces.
+    False-positive guard: the body must contain real log lines (timestamp plus level, or PHP
+    error-log format); HTML responses are rejected.
+  tags: owasp-a09,logging,exposure
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/storage/logs/laravel.log"
+      - "{{BaseURL}}/logs/error.log"
+      - "{{BaseURL}}/error.log"
+      - "{{BaseURL}}/debug.log"
+      - "{{BaseURL}}/wp-content/debug.log"
+      - "{{BaseURL}}/log/development.log"
+      - "{{BaseURL}}/logs/app.log"
+    stop-at-first-match: true
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+
+      - type: regex
+        part: body
+        condition: or
+        regex:
+          - "(?m)^\\[?\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}[^\\n]{0,40}(ERROR|WARNING|WARN|INFO|DEBUG|CRITICAL|NOTICE)"
+          - "(?m)^\\[\\d{2}-[A-Z][a-z]{2}-\\d{4} \\d{2}:\\d{2}:\\d{2} [A-Za-z/_]+\\] PHP (Fatal|Warning|Notice)"
+
+      - type: word
+        part: header
+        words: ["text/html"]
+        negative: true

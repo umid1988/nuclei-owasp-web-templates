@@ -1,0 +1,44 @@
+id: owasp-a03-dependency-manifest-exposure
+
+info:
+  name: OWASP A03 - Software Supply Chain Failures (exposed dependency manifests)
+  author: zerosec
+  severity: low
+  description: |
+    package.json, package-lock.json, composer.json, composer.lock or yarn.lock is public. The file
+    reveals exact dependency versions; the real finding is an outdated, vulnerable version, which
+    you can confirm with osv.dev, npm audit or composer audit.
+    False-positive guard: manifest-specific JSON keys (or the yarn lockfile header) are required
+    and HTML responses are rejected.
+  tags: owasp-a03,supply-chain,exposure
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/package.json"
+      - "{{BaseURL}}/package-lock.json"
+      - "{{BaseURL}}/composer.json"
+      - "{{BaseURL}}/composer.lock"
+      - "{{BaseURL}}/yarn.lock"
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: regex
+        part: body
+        regex:
+          - "\"(dependencies|devDependencies|require|packages|lockfileVersion)\"\\s*:"
+          - "(?m)^# yarn lockfile v1"
+        condition: or
+      - type: word
+        part: header
+        words: ["text/html"]
+        negative: true
+
+    extractors:
+      - type: regex
+        part: body
+        regex:
+          - "\"(react|vue|angular|jquery|lodash|axios|express|next|laravel/framework|symfony/[a-z-]+)\"\\s*:\\s*\"[^\"]+\""

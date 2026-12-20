@@ -1,0 +1,51 @@
+id: owasp-a01-open-redirect-dast
+
+info:
+  name: OWASP A01 - Open Redirect (DAST fuzzing)
+  author: zerosec
+  severity: medium
+  description: |
+    Replaces each query parameter value with an absolute or protocol-relative URL to a random
+    host and checks whether the response redirects there.
+    False-positive guard: the match is on the Location header only, anchored to the start of the
+    header value and to a random per-scan host. A page that merely prints the URL in its body,
+    or an allow-list that redirects elsewhere, does not match.
+    Inspired by the open-redirect path list in coffinxp/nuclei-templates.
+  tags: owasp-a01,redirect,dast
+  metadata:
+    usage: 'nuclei -dast -t A01-open-redirect-dast.yaml -u "https://target/login?next=/home"'
+
+variables:
+  evil: "{{to_lower(rand_text_alpha(10))}}.zerosec-evil.com"
+
+http:
+  - pre-condition:
+      - type: dsl
+        dsl:
+          - 'method == "GET"'
+
+    payloads:
+      redirect:
+        - "https://{{evil}}/"
+        - "//{{evil}}/"
+        - "/\\{{evil}}/"
+        - "https:{{evil}}/"
+
+    fuzzing:
+      - part: query
+        type: replace
+        mode: single
+        fuzz:
+          - "{{redirect}}"
+
+    redirects: false
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [301, 302, 303, 307, 308]
+
+      - type: regex
+        part: header
+        regex:
+          - "(?im)^location:\\s*(https?:)?(//|/\\\\|\\\\\\\\)?{{evil}}"

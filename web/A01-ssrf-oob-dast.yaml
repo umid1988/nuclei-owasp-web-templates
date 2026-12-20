@@ -1,0 +1,48 @@
+id: owasp-a01-ssrf-oob-dast
+
+info:
+  name: OWASP A01 - Server-Side Request Forgery (OOB, DAST fuzzing)
+  author: zerosec
+  severity: high
+  description: |
+    OWASP Top 10:2025 folds SSRF into A01. The template replaces each query parameter value with
+    a unique interactsh URL and reports only when the target server itself calls back over HTTP.
+    False-positive guard: the proof is a request that reaches your interactsh server with the
+    unique path, which reflection in the response cannot produce. No internal services,
+    file:// URLs or cloud metadata endpoints are probed.
+    Next step (manual, in scope only): check whether internal addresses are reachable.
+  tags: owasp-a01,ssrf,oast,dast
+  metadata:
+    usage: 'nuclei -dast -t A01-ssrf-oob-dast.yaml -u "https://target/fetch?url=https://example.com"'
+
+http:
+  - pre-condition:
+      - type: dsl
+        dsl:
+          - 'method == "GET"'
+
+    fuzzing:
+      - part: query
+        type: replace
+        mode: single
+        fuzz:
+          - "http://{{interactsh-url}}/zs-ssrf"
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: word
+        part: interactsh_protocol
+        words:
+          - "http"
+
+      - type: word
+        part: interactsh_request
+        words:
+          - "/zs-ssrf"
+
+    extractors:
+      - type: regex
+        part: interactsh_request
+        regex:
+          - "(?i)user-agent:\\s*[^\\r\\n]+"

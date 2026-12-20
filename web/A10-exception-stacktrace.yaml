@@ -1,0 +1,56 @@
+id: owasp-a10-verbose-exception
+
+info:
+  name: OWASP A10 - Mishandling of Exceptional Conditions (verbose stack traces)
+  author: zerosec
+  severity: low
+  description: |
+    Sends malformed input (unterminated JSON, array and null-byte parameters, an invalid UTF-8
+    path) and looks for framework-specific stack traces or debug pages.
+    An exposed Werkzeug debugger, Laravel Ignition or Django DEBUG page is far more serious (it
+    can lead to code execution); raise the severity once confirmed.
+  tags: owasp-a10,error-handling,debug,stacktrace
+
+variables:
+  rnd: "{{to_lower(rand_text_alpha(8))}}"
+
+http:
+  - raw:
+      - |
+        POST / HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {"zs":
+
+      - |
+        GET /?zs[]=1&zs[zs]=%00 HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /{{rnd}}%c0 HTTP/1.1
+        Host: {{Hostname}}
+
+    stop-at-first-match: true
+    matchers:
+      - type: regex
+        part: body
+        name: stack-trace
+        condition: or
+        regex:
+          - "Traceback \\(most recent call last\\)"
+          - "at [a-zA-Z0-9_.$]+\\([A-Za-z0-9_]+\\.java:\\d+\\)"
+          - "System\\.[A-Za-z.]+Exception:"
+          - "Fatal error: Uncaught [A-Za-z\\\\]+"
+          - "(?i)in (/[\\w./-]+\\.php) on line \\d+"
+          - "Werkzeug Debugger"
+          - "Whoops, looks like something went wrong|Illuminate\\\\[A-Za-z\\\\]+Exception"
+          - "You're seeing this error because you have <code>DEBUG = True</code>"
+          - "ActionController::RoutingError|ActiveRecord::[A-Za-z]+Error"
+          - "at [A-Za-z0-9_.<>]+ \\((/[^)]+node_modules/[^)]+)\\)"
+
+    extractors:
+      - type: regex
+        part: body
+        regex:
+          - "(/[\\w./-]+\\.(php|py|java|js|rb))"

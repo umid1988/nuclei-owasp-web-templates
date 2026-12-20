@@ -1,0 +1,54 @@
+id: owasp-a02-openapi-spec-exposure
+
+info:
+  name: OWASP A02 - Public OpenAPI / Swagger specification
+  author: zerosec
+  severity: info
+  description: |
+    A machine-readable API specification is public. It lists every endpoint, parameter and
+    often internal or admin routes, which makes it the best map for access-control testing.
+    False-positive guard: the body must declare an OpenAPI 3.x or Swagger 2.0 version and
+    contain a "paths" object; HTML responses are rejected.
+    No third-party URLs are requested (the configUrl XSS check from other collections needs a
+    browser and is not reliable in nuclei).
+  tags: owasp-a02,swagger,openapi,api,exposure
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/openapi.json"
+      - "{{BaseURL}}/swagger.json"
+      - "{{BaseURL}}/v2/api-docs"
+      - "{{BaseURL}}/v3/api-docs"
+      - "{{BaseURL}}/api-docs"
+      - "{{BaseURL}}/swagger/v1/swagger.json"
+      - "{{BaseURL}}/api/swagger.json"
+      - "{{BaseURL}}/api/openapi.json"
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+
+      - type: regex
+        part: body
+        regex:
+          - "\"(openapi|swagger)\"\\s*:\\s*\"[23]\\."
+
+      - type: regex
+        part: body
+        regex:
+          - "\"paths\"\\s*:\\s*\\{"
+
+      - type: word
+        part: header
+        words: ["text/html"]
+        negative: true
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"title\"\\s*:\\s*\"([^\"]+)\""

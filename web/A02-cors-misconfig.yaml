@@ -1,0 +1,41 @@
+id: owasp-a02-cors-reflect-credentials
+
+info:
+  name: OWASP A02 - Security Misconfiguration (CORS arbitrary origin with credentials)
+  author: zerosec
+  severity: high
+  description: |
+    The server reflects an arbitrary Origin (or null) in Access-Control-Allow-Origin and also
+    sends Access-Control-Allow-Credentials: true, so any website can read authenticated responses.
+    False-positive guard: the Origin is a fresh random subdomain, so a static allow-list cannot
+    match by coincidence, and both headers are required.
+    For impact, scan an authenticated API endpoint (-H "Cookie: ...") that returns user data.
+  tags: owasp-a02,cors,misconfig
+
+variables:
+  evil: "{{to_lower(rand_text_alpha(10))}}.zerosec-evil.com"
+
+http:
+  - raw:
+      - |
+        GET / HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://{{evil}}
+
+      - |
+        GET / HTTP/1.1
+        Host: {{Hostname}}
+        Origin: null
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: regex
+        part: header
+        regex:
+          - "(?im)^access-control-allow-origin:\\s*(https://{{evil}}|null)\\s*$"
+
+      - type: regex
+        part: header
+        regex:
+          - "(?im)^access-control-allow-credentials:\\s*true"

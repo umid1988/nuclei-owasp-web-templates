@@ -1,0 +1,43 @@
+id: owasp-a02-iis-shortname
+
+info:
+  name: OWASP A02 - IIS short (8.3) filename disclosure
+  author: zerosec
+  severity: low
+  description: |
+    IIS answers differently for a tilde wildcard that matches an existing 8.3 short name
+    (/*~1*/a.aspx) and for one that cannot match (/<random>*~1*/a.aspx). The difference lets an
+    attacker enumerate hidden files and folders with tools such as shortscan.
+    False-positive guard: the server must identify as IIS, and the two responses must differ in
+    status code. Patched or non-IIS servers return the same status for both.
+    Inspired by the iis-shortname template in coffinxp/nuclei-templates.
+  reference:
+    - https://github.com/bitquark/shortscan
+  tags: owasp-a02,iis,shortname,disclosure
+
+variables:
+  rnd: "{{to_lower(rand_text_alpha(8))}}"
+
+http:
+  - raw:
+      - |
+        GET /*~1*/a.aspx HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /{{rnd}}*~1*/a.aspx HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        OPTIONS /*~1*/a.aspx HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        OPTIONS /{{rnd}}*~1*/a.aspx HTTP/1.1
+        Host: {{Hostname}}
+
+    req-condition: true
+    matchers:
+      - type: dsl
+        dsl:
+          - "contains(tolower(all_headers_1), 'microsoft-iis') && (status_code_1 != status_code_2 || status_code_3 != status_code_4)"
