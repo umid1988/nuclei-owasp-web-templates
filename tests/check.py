@@ -32,4 +32,5 @@ for i in ids:
     note = "" if ok else ("FALSE POSITIVE " + ",".join(sorted(clean[i])) if fp else "MISSED")
     print(f"{i:45} {'hit' if tp else '-':6} {'hit' if fp else '-':6} {'PASS' if ok else 'FAIL ' + note}")
 print(f"\n{len(ids) - fail}/{len(ids)} templates passed")
+open("tests/out/failed.txt", "w").write("\n".join(i for i in ids if not (i in vuln and i not in clean)))
 sys.exit(1 if fail else 0)

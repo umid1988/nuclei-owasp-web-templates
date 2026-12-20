@@ -24,19 +24,15 @@ http:
         dsl:
           - 'method == "GET"'
 
-    payloads:
-      redirect:
-        - "https://{{evil}}/"
-        - "//{{evil}}/"
-        - "/\\{{evil}}/"
-        - "https:{{evil}}/"
-
     fuzzing:
       - part: query
         type: replace
         mode: single
         fuzz:
-          - "{{redirect}}"
+          - "https://{{evil}}/"
+          - "//{{evil}}/"
+          - "/\\{{evil}}/"
+          - "https:{{evil}}/"
 
     redirects: false
     stop-at-first-match: true

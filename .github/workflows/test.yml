@@ -26,6 +26,10 @@ jobs:
           pip install pyyaml
           bash tests/run_tests.sh
 
+      - name: Debug failing templates
+        if: failure()
+        run: bash tests/debug_failed.sh
+
       - name: Upload raw results
         if: always()
         uses: actions/upload-artifact@v4
