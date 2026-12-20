@@ -30,10 +30,12 @@ http:
     stop-at-first-match: true
     matchers-condition: and
     matchers:
-      - type: regex
+      - type: word
         part: header
-        regex:
-          - "(?im)^access-control-allow-origin:\\s*(https://{{evil}}|null)\\s*$"
+        condition: or
+        words:
+          - "Access-Control-Allow-Origin: https://{{evil}}"
+          - "Access-Control-Allow-Origin: null"
 
       - type: regex
         part: header

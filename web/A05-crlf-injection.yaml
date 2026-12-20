@@ -28,8 +28,11 @@ http:
 
     redirects: false
     stop-at-first-match: true
+    # The payload is "X-Zs-Crlf:<val>" without a space. "X-Zs-Crlf: <val>" (with a space)
+    # only exists after the HTTP client parsed it as a real header line, so URL-encoded
+    # reflections inside another header value (Location: /%0D%0AX-Zs-Crlf%3A...) never match.
     matchers:
-      - type: regex
+      - type: word
         part: header
-        regex:
-          - "(?im)^x-zs-crlf:\\s*{{val}}\\s*$"
+        words:
+          - "X-Zs-Crlf: {{val}}"

@@ -41,7 +41,12 @@ http:
       - type: status
         status: [301, 302, 303, 307, 308]
 
-      - type: regex
+      - type: word
         part: header
-        regex:
-          - "(?im)^location:\\s*(https?:)?(//|/\\\\|\\\\\\\\)?{{evil}}"
+        condition: or
+        words:
+          - "Location: https://{{evil}}"
+          - "Location: http://{{evil}}"
+          - "Location: //{{evil}}"
+          - "Location: /\\{{evil}}"
+          - "Location: https:{{evil}}"
