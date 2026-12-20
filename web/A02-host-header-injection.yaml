@@ -1,0 +1,41 @@
+id: owasp-a02-host-header-injection
+
+info:
+  name: OWASP A02 - Host header injection via X-Forwarded-Host
+  author: zerosec
+  severity: medium
+  description: |
+    The application builds absolute URLs (canonical links, asset URLs, password-reset links)
+    from X-Forwarded-Host. Combined with caching this leads to web cache poisoning; combined with
+    password reset it can leak reset tokens.
+    False-positive guard: a random host is sent, the baseline response must not contain it, and
+    the response with the header must contain it inside an absolute URL (//<host>), not just as
+    plain text.
+    Inspired by the x-forwarded reflection idea in coffinxp/nuclei-templates.
+  tags: owasp-a02,host-header,cache-poisoning
+
+variables:
+  evil: "{{to_lower(rand_text_alpha(10))}}.zerosec-evil.com"
+
+http:
+  - raw:
+      - |
+        GET /?zs={{rand_text_numeric(6)}} HTTP/1.1
+        Host: {{Hostname}}
+
+      - |
+        GET /?zs={{rand_text_numeric(6)}} HTTP/1.1
+        Host: {{Hostname}}
+        X-Forwarded-Host: {{evil}}
+
+    req-condition: true
+    matchers-condition: and
+    matchers:
+      - type: word
+        part: body_2
+        words:
+          - "//{{evil}}"
+
+      - type: dsl
+        dsl:
+          - "!contains(body_1, 'zerosec-evil.com')"

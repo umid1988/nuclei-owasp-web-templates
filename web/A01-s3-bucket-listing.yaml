@@ -1,0 +1,39 @@
+id: owasp-a01-public-bucket-listing
+
+info:
+  name: OWASP A01 - Publicly listable S3-compatible bucket
+  author: zerosec
+  severity: medium
+  description: |
+    The bucket answers an anonymous request with a full object listing (ListBucketResult with
+    Contents entries). Works for AWS S3 and S3-compatible storage such as GCS XML API, MinIO,
+    DigitalOcean Spaces and Cloudflare R2 public buckets.
+    False-positive guard: plain S3 hosting, AccessDenied and NoSuchBucket responses do not match;
+    the XML root element and at least one object entry are both required.
+    Run against the bucket URL, e.g. -u https://bucket.s3.amazonaws.com
+  tags: owasp-a01,s3,cloud,bucket,exposure
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+
+      - type: word
+        part: body
+        words:
+          - "<ListBucketResult"
+          - "<Contents>"
+          - "<Key>"
+        condition: and
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "<Key>([^<]+)</Key>"

@@ -1,0 +1,38 @@
+id: owasp-a05-crlf-injection
+
+info:
+  name: OWASP A05 - CRLF injection / HTTP response splitting
+  author: zerosec
+  severity: medium
+  description: |
+    Injects an encoded line break followed by a custom header into the path and a query value,
+    using several encodings (CRLF, LF only, double-encoded, UTF-8 overlong "嘊嘍" for Node.js).
+    False-positive guard: the injected header name is unique (X-Zs-Crlf) and its value is random
+    per scan; the match must be a real response header line, not text in the body.
+    Impact: Set-Cookie injection (session fixation), cache poisoning, or XSS through a split body.
+    Payload encodings inspired by the CRLF template in coffinxp/nuclei-templates.
+  tags: owasp-a05,crlf,header-injection,injection
+
+variables:
+  val: "{{to_lower(rand_text_alpha(12))}}"
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/%0d%0aX-Zs-Crlf:{{val}}"
+      - "{{BaseURL}}/%0aX-Zs-Crlf:{{val}}"
+      - "{{BaseURL}}/%250d%250aX-Zs-Crlf:{{val}}"
+      - "{{BaseURL}}/%E5%98%8A%E5%98%8DX-Zs-Crlf:{{val}}"
+      - "{{BaseURL}}/?zs=%0d%0aX-Zs-Crlf:{{val}}"
+      - "{{BaseURL}}/%3f%0d%0aX-Zs-Crlf:{{val}}"
+
+    redirects: false
+    stop-at-first-match: true
+    # The payload is "X-Zs-Crlf:<val>" without a space. "X-Zs-Crlf: <val>" (with a space)
+    # only exists after the HTTP client parsed it as a real header line, so URL-encoded
+    # reflections inside another header value (Location: /%0D%0AX-Zs-Crlf%3A...) never match.
+    matchers:
+      - type: word
+        part: header
+        words:
+          - "X-Zs-Crlf: {{val}}"

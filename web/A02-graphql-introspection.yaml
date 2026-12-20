@@ -1,0 +1,51 @@
+id: owasp-a02-graphql-introspection
+
+info:
+  name: OWASP A02 - GraphQL introspection enabled
+  author: zerosec
+  severity: low
+  description: |
+    Sends a minimal introspection query to common GraphQL paths. Introspection exposes the whole
+    API schema (types, mutations, hidden admin fields) and is the starting point for GraphQL
+    authorization testing.
+    False-positive guard: the response must contain a real introspection result, i.e. the JSON
+    structure "queryType":{"name":"..."}. Pages that only contain the words "query" or "graphql",
+    or error messages that echo the query, do not match.
+  tags: owasp-a02,graphql,api,misconfig
+
+http:
+  - raw:
+      - |
+        POST {{gql}} HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+        Accept: application/json
+
+        {"query":"query ZsIntrospection { __schema { queryType { name } } }"}
+
+    payloads:
+      gql:
+        - /graphql
+        - /api/graphql
+        - /v1/graphql
+        - /graphql/v1
+        - /query
+        - /gql
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+
+      - type: regex
+        part: body
+        regex:
+          - "\"queryType\"\\s*:\\s*\\{\\s*\"name\"\\s*:\\s*\"[A-Za-z_][A-Za-z0-9_]*\""
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "\"queryType\"\\s*:\\s*\\{\\s*\"name\"\\s*:\\s*\"([A-Za-z0-9_]+)\""

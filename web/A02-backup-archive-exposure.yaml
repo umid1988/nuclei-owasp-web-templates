@@ -1,0 +1,47 @@
+id: owasp-a02-backup-archive-exposure
+
+info:
+  name: OWASP A02 - Exposed backup archives and database dumps (magic-byte verified)
+  author: zerosec
+  severity: high
+  description: |
+    Looks for common backup archives and SQL dumps in the web root.
+    False-positive guard: a hit requires the real file signature at the very start of the body
+    (ZIP PK\x03\x04, GZIP 1f8b08, 7z, RAR, BZIP2) or a real SQL dump header. Soft-404 and SPA
+    catch-all pages, which return 200 HTML for every path, can never match.
+    The list is deliberately short (about 40 requests) compared to brute-force style templates.
+    Inspired by the backup-file templates collected in coffinxp/nuclei-templates.
+  tags: owasp-a02,exposure,backup
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/{{name}}.{{ext}}"
+
+    attack: clusterbomb
+    payloads:
+      name:
+        - backup
+        - www
+        - site
+        - web
+        - html
+        - public_html
+        - wwwroot
+        - db
+      ext:
+        - zip
+        - tar.gz
+        - tgz
+        - sql
+        - sql.gz
+
+    stop-at-first-match: true
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+
+      - type: dsl
+        dsl:
+          - "startswith(hex_encode(body), '504b0304') || startswith(hex_encode(body), '1f8b08') || startswith(hex_encode(body), '377abcaf271c') || startswith(hex_encode(body), '526172211a07') || startswith(hex_encode(body), '425a68') || regex('(?m)^-- (MySQL dump|MariaDB dump|PostgreSQL database dump)', body)"

@@ -1,0 +1,36 @@
+id: owasp-a04-transport-cookie-weakness
+
+info:
+  name: OWASP A04 - Cryptographic Failures (missing HSTS / insecure session cookie)
+  author: zerosec
+  severity: info
+  description: |
+    Three named checks: an HTTPS response without Strict-Transport-Security, and a well-known
+    session cookie set without the Secure or HttpOnly flag.
+    These are weak signals that most programs will not accept alone, but they matter in chains
+    (for example a session cookie without HttpOnly plus XSS). Run against https:// targets.
+  tags: owasp-a04,crypto,hsts,cookie
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}"
+    redirects: true
+    max-redirects: 2
+
+    matchers-condition: or
+    matchers:
+      - type: dsl
+        name: missing-hsts
+        dsl:
+          - "status_code == 200 && !contains(tolower(all_headers), 'strict-transport-security')"
+
+      - type: dsl
+        name: session-cookie-no-secure
+        dsl:
+          - "regex('(?i)set-cookie:\\s*(phpsessid|jsessionid|asp\\.net_sessionid|connect\\.sid|laravel_session|sessionid|session|sid)=', all_headers) && !regex('(?i)set-cookie:\\s*(phpsessid|jsessionid|asp\\.net_sessionid|connect\\.sid|laravel_session|sessionid|session|sid)=[^\\r\\n]*;\\s*secure', all_headers)"
+
+      - type: dsl
+        name: session-cookie-no-httponly
+        dsl:
+          - "regex('(?i)set-cookie:\\s*(phpsessid|jsessionid|asp\\.net_sessionid|connect\\.sid|laravel_session|sessionid|session|sid)=', all_headers) && !regex('(?i)set-cookie:\\s*(phpsessid|jsessionid|asp\\.net_sessionid|connect\\.sid|laravel_session|sessionid|session|sid)=[^\\r\\n]*;\\s*httponly', all_headers)"

@@ -1,0 +1,38 @@
+id: owasp-a08-third-party-script-no-sri
+
+info:
+  name: OWASP A08 - Software or Data Integrity Failures (CDN script without SRI)
+  author: zerosec
+  severity: info
+  description: |
+    The page loads a script from a public CDN and no integrity= attribute appears on the page.
+    If the CDN is compromised (as happened with polyfill.io in 2024), attacker JavaScript runs on
+    the site. The extractor lists script sources for manual review.
+  tags: owasp-a08,integrity,sri
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}"
+    redirects: true
+    max-redirects: 2
+
+    matchers-condition: and
+    matchers:
+      - type: regex
+        part: body
+        regex:
+          - "(?i)<script[^>]+src=[\"']?(https?:)?//(cdn\\.|unpkg\\.com|cdnjs\\.|[a-z.]*jsdelivr|polyfill\\.|code\\.jquery\\.com|ajax\\.googleapis\\.com|stackpath\\.)"
+
+      - type: word
+        part: body
+        words:
+          - "integrity="
+        negative: true
+
+    extractors:
+      - type: regex
+        part: body
+        group: 1
+        regex:
+          - "(?i)<script[^>]+src=[\"']?((https?:)?//[^\"' >]+)"
